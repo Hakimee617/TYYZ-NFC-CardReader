@@ -1,0 +1,22 @@
+# 第三方 SDK 下载与解压产物（build.ps1 会自动下载）
+tools/*.zip
+tools/android-14/
+tools/android-34/
+tools/build-tools/
+tools/platform/
+
+# 构建中间产物
+build/
+
+# 原始 base.apk（从上游发布页获取后放到根目录即可；不随仓库分发）
+base.apk
+
+# 签名私钥（不要公开；本地自己生成）
+keystore/*.jks
+
+# 旧版本 APK 与签名文件
+dist/*.idsig
+dist/TYYZ-cardreader-1.1-*
+dist/TYYZ-cardreader-1.2-*
+dist/TYYZ-cardreader-1.3-*
+dist/TYYZ-cardreader-1.3.apk

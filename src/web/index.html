@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TYYZ 校园卡工具</title>
+<link rel="icon" type="image/svg+xml" href="../imgs/favicon.ico">
+<link rel="shortcut icon" href="../imgs/lemon-favicon-black.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-title">TYYZ 校园卡工具</div>
+      <div class="brand-sub">
+        PN532 / Web Serial · 校园卡数据读取与 dump 编辑 · 手机 NFC 读写水控余额 · 虚拟卡 · 免密钥扇区（v1.4） <br > 开发者 ALRCMt ·
+        <a href="https://github.com/ALRCMt/TYYZ-ICSystemAnalysis" target="_blank" rel="noopener">github.com/ALRCMt/TYYZ-ICSystemAnalysis</a>
+      </div>
+    </div>
+    <div class="conn-state"><span class="dot" id="connDot"></span><span id="connState">未连接</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <nav class="tabs">
+    <div class="tab active" data-tab="reader">读卡 / 解析</div>
+    <div class="tab" data-tab="edit">写卡 / 编辑 dump</div>
+  </nav>
+
+  <!-- ==================== 读卡 / 解析 ==================== -->
+  <div id="tab-reader">
+
+    <div id="log" class="log"></div>
+
+    <section class="panel">
+      <div class="panel-head"><h2>设备连接</h2></div>
+      <div class="toolbar">
+        <button id="btnConnect">连接读卡器</button>
+        <button id="btnRead" disabled>读取卡片</button>
+        <button id="btnStop" class="ghost" disabled>停止寻卡</button>
+        <button id="btnDownloadDump" class="ghost" title="下载最近读取或解析的 dump">下载 dump</button>
+        <button id="btnDisconnect" class="ghost">断开</button>
+        <button id="btnReset" class="ghost" title="强制释放浏览器里所有已授权的串口">重置串口</button>
+        <button id="btnDiag" class="ghost">串口诊断</button>
+        <button id="btnNfcRead" class="ghost hidden" title="使用手机自带 NFC 读卡（只读）">手机 NFC 读卡</button>
+        <label class="field-inline">波特率
+          <select id="baud">
+            <option value="115200" selected>115200</option>
+            <option value="38400">38400</option>
+            <option value="9600">9600</option>
+            <option value="57600">57600</option>
+            <option value="19200">19200</option>
+            <option value="230400">230400</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="autoBaud" checked> 自动尝试</label>
+        <label class="check"><input type="checkbox" id="autoConnect" checked> 打开页面自动连接</label>
+      </div>
+    </section>
+
+    <div class="top-row">
+        <section class="panel">
+        <div class="panel-head"><h2>水控1 密钥</h2></div>
+        <div class="key-inputs">
+          <label class="field">
+            <span>S8 KeyA</span>
+            <input id="k8" placeholder="B4F230555FB9" maxlength="12">
+          </label>
+          <label class="field">
+            <span>S9 KeyA</span>
+            <input id="k9" placeholder="B4F310555FBD" maxlength="12">
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="subhead">S8/S9 密钥互转</div>
+        <div class="toolbar">
+          <select id="keyType">
+            <option value="s8a">S8 KeyA</option>
+            <option value="s8b">S8 KeyB</option>
+            <option value="s9a">S9 KeyA</option>
+            <option value="s9b">S9 KeyB</option>
+          </select>
+          <input id="keyInput" placeholder="输入任意一把密钥" style="width:220px" maxlength="14">
+          <button id="btnKeyConvert" class="ghost">转换</button>
+          <button id="btnKeyFill" class="ghost">填入上方</button>
+          <span id="keyToolMsg" class="msg"></span>
+        </div>
+        <div id="keyToolResult"></div>
+      </section>
+
+      <section class="panel" id="uidKeysPanel">
+        <div class="panel-head"><h2>由 UID 推导的密钥</h2></div>
+        <div id="uidKeys" class="key-list"></div>
+      </section>
+    </div>
+
+
+
+
+    <section class="panel" id="nfcWritePanel">
+      <div class="panel-head"><h2>手机 NFC 读 / 写余额</h2><span class="hint">一次操作完成读-改-写 · 真机贴卡 / 虚拟卡直连</span></div>
+      <div class="toolbar" style="margin-bottom:6px">
+        <label class="field-inline">卡片来源
+          <select id="nw_mode">
+            <option value="auto" selected>自动</option>
+            <option value="nfc">手机 NFC（实体卡）</option>
+            <option value="virtual">虚拟卡（文件模拟）</option>
+          </select>
+        </label>
+        <span id="nw_modeNote" class="msg"></span>
+      </div>
+      <div id="nw_cur" class="msg">当前余额：先点「手机 NFC 读卡」读一张卡，或用下方虚拟卡</div>
+      <div class="grid2" style="margin-top:8px">
+        <label>水控1 余额（元，≤15）<input id="nw_w1" type="text" placeholder="留空 = 不改"></label>
+        <label>水控2 余额（元，≤655.35）<input id="nw_w2" type="text" placeholder="留空 = 不改"></label>
+        <label>水控2 交易次数 b4<input id="nw_b4" type="text" placeholder="留空 = 沿用卡上值"></label>
+        <label>水控2 计数 b10（hex）<input id="nw_b10" type="text" placeholder="留空 = 沿用卡上值"></label>
+      </div>
+      <div class="toolbar" style="margin-top:10px">
+        <button id="btnNfcWrite" class="hidden">写入水控余额</button>
+        <button id="btnNwPrefill" class="ghost">回填当前余额</button>
+        <label class="check"><input type="checkbox" id="nw_dry"> 试运行（只算不写）</label>
+        <label class="check"><input type="checkbox" id="nw_verify" checked> 写后回读校验</label>
+        <label class="check"><input type="checkbox" id="nw_raw"> NfcA 直通（实验）</label>
+        <span id="nw_msg" class="msg"></span>
+      </div>
+      <div id="nwLog" class="log"></div>
+
+      <div class="panel-head" style="margin-top:12px"><h2>虚拟卡</h2><span class="hint">没有 NFC 时用它验证同一套读写逻辑，改完导出 dump 再用 PN532 烧回实体卡</span></div>
+      <div class="toolbar">
+        <span id="nw_vcard_info" class="msg">虚拟卡：未初始化</span>
+        <label class="filebtn" for="nw_file">导入 dump</label>
+        <input type="file" id="nw_file" accept=".dump,.bin,.dat" class="hidden-file">
+        <button id="btnNwExport" class="ghost">导出 dump</button>
+        <button id="btnNwReset" class="ghost">重置为演示卡</button>
+        <button id="btnNwSelfTest" class="ghost">设备内自检</button>
+      </div>
+    </section>
+    <div id="result"></div>
+
+    <section class="panel" id="readerHexPanel">
+      <div class="panel-head"><h2>十六进制数据</h2></div>
+      <div id="readerHex" class="reader-hex"></div>
+    </section>
+  </div>
+
+  <!-- ==================== 编辑 / 写卡 dump ==================== -->
+  <div id="tab-edit" class="hidden">
+    <div class="edit-layout">
+      <div class="edit-main">
+
+        <section class="panel">
+          <div class="panel-head"><h2>载入 dump</h2></div>
+          <div class="toolbar">
+            <label class="filebtn" for="editFile">载入 dump</label>
+            <input type="file" id="editFile" accept=".dump,.bin,.dat" class="hidden-file">
+            <button id="btnEditFromCard" class="ghost" disabled>载入刚才读到的卡</button>
+            <button id="btnEditLoadHex" class="ghost">载入下方 hex</button>
+            <span id="editStatus" class="msg">未载入</span>
+          </div>
+          <textarea id="editHex" rows="3" class="hexbox" placeholder="粘贴 1024 字节 hex"></textarea>
+        </section>
+
+        <section class="panel" id="editForm" style="display:none">
+          <div class="panel-head"><h2>字段编辑</h2></div>
+
+          <div class="form-group">
+            <div class="subhead">水控 / 交易</div>
+            <div class="grid2">
+              <label>水控1 余额（元）<input id="e_w1" type="text" placeholder="0 ~ 655.35"></label>
+              <label>水控2 余额（元）<input id="e_w2" type="text" placeholder="0 ~ 655.35"></label>
+              <label>水控2 交易次数 b4<input id="e_w2count" type="text"></label>
+              <label>水控2 写计数 b10（hex）<input id="e_w2counter" type="text"></label>
+              <label>清空扇区（如 2,3）<input id="e_clear" type="text" placeholder="留空 = 不清空"></label>
+              <label>模拟消费（元）<input id="e_spend" type="text" placeholder="留空 = 不做交易"></label>
+              <label>模拟充值（元）<input id="e_topup" type="text" placeholder="留空 = 不充值"></label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="subhead">消费钱包</div>
+            <div class="grid2">
+              <label>记录扇区
+                <select id="e_sector">
+                  <option value="older">older（较旧，模拟下一笔）</option>
+                  <option value="newest">newest（最新）</option>
+                  <option value="2">S2</option>
+                  <option value="3">S3</option>
+                </select>
+              </label>
+              <label>余额（元）<input id="e_bal" type="text"></label>
+              <label>现金（元）<input id="e_cash" type="text"></label>
+              <label>当日累计（元）<input id="e_day" type="text"></label>
+              <label>时间<input id="e_time" type="text" placeholder="YYYY-MM-DD HH:MM:SS"></label>
+              <label>记录序号 B<input id="e_seq" type="text"></label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="subhead">卡面信息（Sector 1）</div>
+            <div class="grid2">
+              <label>姓名<input id="e_name" type="text" placeholder="GBK，最多 4 个汉字"></label>
+              <label>卡号<input id="e_cardno" type="text"></label>
+              <label>级别（如 0x09）<input id="e_role" type="text"></label>
+              <label>开卡日期<input id="e_date" type="text" placeholder="YYYY-MM-DD"></label>
+            </div>
+          </div>
+
+          <div class="toolbar toolbar-end">
+            <label class="field-inline">输出文件名
+              <input id="e_filename" type="text" style="width:220px;max-width:100%" placeholder="新卡.dump">
+            </label>
+            <button id="btnEditApply">保存修改</button>
+            <button id="btnEditDownload" class="ghost" disabled>下载 .dump</button>
+            <button id="btnEditReset" class="ghost">还原</button>
+            <span id="editMsg" class="msg"></span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>写入卡片</h2></div>
+          <div class="toolbar" style="margin-bottom:10px">
+            <label class="field-inline">写入扇区
+              <input id="wrSectors" type="text" value="1,2,3,4,8,9" placeholder="如 1-4,8,9" style="width:180px">
+            </label>
+          </div>
+          <div class="write-options">
+            <label class="check"><input type="checkbox" id="wrTrailer"> 写入尾部区</label>
+            <label class="check"><input type="checkbox" id="wrS0"> 写入 Sector 0（CUID）</label>
+          </div>
+          <div class="toolbar">
+            <button id="btnWriteCard" class="ghost">写入到卡片（PN532）</button>
+            <button id="btnPhoneWrite" class="ghost hidden">手机 NFC 写入改动（免密钥扇区）</button>
+            <span id="writeMsg" class="msg"></span>
+          </div>
+          <div id="writeLog" class="log"></div>
+        </section>
+
+      </div>
+
+      <aside class="edit-side">
+        <div id="result3"></div>
+        <section class="panel hex-panel">
+          <div class="panel-head"><h2>十六进制数据</h2></div>
+          <div id="hexView" class="hex-view"></div>
+        </section>
+      </aside>
+    </div>
+
+  </div>
+
+</main>
+
+<script src="js/core.js"></script>
+<script src="js/reader-hex.js"></script>
+<script src="js/pn532.js"></script>
+<script src="js/app.js"></script>
+<script src="js/android-nfc.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/nfc-write.js"></script>
+<script src="js/nfc-patch.js"></script>
+<script src="js/reader-export.js"></script>
+<script src="js/writer.js"></script>
+<script src="js/tabs.js"></script>
+<script src="js/key-tool.js"></script>
+<script src="js/demo.js"></script>
+
+</body>
+</html>
